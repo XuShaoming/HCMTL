@@ -1,0 +1,209 @@
+base: &base
+  # data config
+  window: 365
+  stride: 182 
+  code_dim: 256
+  batch_size: 64
+  epochs: 200
+  learning_rate: 0.001
+  lr_min: 1e-5
+  dropout_ratio: 0.4
+  num_data_workers: 8
+  train_years: [1989, 1990, 1991, 1992, 1993, 1994, 1995, 1996]
+  val_years: [1997, 1998, 1999]
+  test_years: [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009]
+  years: 40
+  static_channels_names: ['p_mean', 'pet_mean', 'aridity', 'frac_snow', 'moisture_index',
+       'seasonality', 'karst_area_extent', 'clay_fraction',
+       'silt_fraction', 'sand_fraction', 'org_carb_content',
+       'soil_water_content_yr', 'elevation_mean', 'mean_terrain_slope',
+       'area', 'forest_cover_extent']
+  dynamic_channels_names: ['total_precipitation_sum', 'potential_evaporation_sum',
+       'temperature_2m_mean', 'surface_net_solar_radiation_mean',
+       'surface_net_thermal_radiation_mean',
+       'dewpoint_temperature_2m_mean', 'surface_pressure_mean',
+       'u_component_of_wind_10m_mean', 'v_component_of_wind_10m_mean']
+  state_channels_names: [
+        'snow_depth_water_equivalent_mean', 'snow_depth_water_equivalent_min','snow_depth_water_equivalent_max',
+        'volumetric_soil_water_layer_1_mean', 'volumetric_soil_water_layer_1_min','volumetric_soil_water_layer_1_max', 
+        'streamflow']
+  output_channels_names: [['streamflow']]
+  unknown: -999
+  DATA_DIR: '../DATA'
+  RESULT_DIR: '../results'
+  DATASET: 'caravan_camels'  #'caravan_camelsaus'  'caravan_camelsbr'  'caravan_camelscl'  'caravan_camelsgb'  'caravan_hysets'  'caravan_lamah'
+  scheduler: 'None'
+  channels_names_excluded: []
+  tr_year: 10
+  tracker: 'all'
+  # MPTT
+  epoch_warmup: 0
+  keeper: !!bool True
+  flow: 'all'
+  file: 'test'
+  index: 'train_index'
+  norm: 'None'
+  opt: 'last_init'
+
+################################################ CAMELS_MERGE ########################################
+camels_caravan_merged: &camels_caravan_merged
+  <<: *base
+  DATASET: 'camels_caravan_merged'
+  learning_rate: 1e-3
+  epochs: 200
+  tracker: 'sf'
+  n_basins: 319
+  static_channels_names: ['camels_p_mean', 'camels_pet_mean', 'camels_p_seasonality',
+       'camels_frac_snow', 'camels_aridity', 'camels_high_prec_freq',
+       'camels_high_prec_dur', 'camels_low_prec_freq', 'camels_low_prec_dur',
+       'camels_carbonate_rocks_frac', 'camels_geol_permeability',
+       'camels_soil_depth_pelletier', 'camels_soil_depth_statsgo',
+       'camels_soil_porosity', 'camels_soil_conductivity',
+       'camels_max_water_content', 'camels_sand_frac', 'camels_silt_frac',
+       'camels_clay_frac', 'camels_elev_mean', 'camels_slope_mean',
+       'camels_area_gages2', 'camels_frac_forest', 'camels_lai_max',
+       'camels_lai_diff', 'camels_gvf_max', 'camels_gvf_diff']
+  dynamic_channels_names: ['total_precipitation_sum', 'potential_evaporation_sum',
+       'temperature_2m_mean', 'surface_net_solar_radiation_mean',
+       'surface_net_thermal_radiation_mean',
+       'dewpoint_temperature_2m_mean', 'surface_pressure_mean',
+       'u_component_of_wind_10m_mean', 'v_component_of_wind_10m_mean',
+       'camels_PRCP(mm/day)', 'camels_SRAD(W/m2)', 'camels_Tmax(C)',
+       'camels_Tmin(C)', 'camels_Vp(Pa)'
+       ]
+
+merged_sf_stl: &merged_sf_stl
+  <<: *camels_caravan_merged
+  architecture: 'stlstm'
+
+merged_sf_stl_iif: &merged_sf_stl_iif
+  <<: *merged_sf_stl
+  customer: 'merged_sf_stl'
+  select: 'best'
+  run_nums: [0,1,2,3,4,5]
+
+merged_sf_stl_test: &merged_sf_stl_test
+  <<: *merged_sf_stl
+  epochs: 3
+
+merged_sf_smtl: &merged_sf_smtl
+  <<: *camels_caravan_merged
+  architecture: 'stlstm'
+  output_channels_names: [['snow_depth_water_equivalent_mean'], ['volumetric_soil_water_layer_1_mean'],['streamflow']]
+
+merged_sf_smtl_iif: &merged_sf_smtl_iif
+  <<: *merged_sf_smtl
+  customer: 'merged_sf_smtl'
+  select: 'best'
+  run_nums: [0,1,2,3,4,5]
+
+merged_sf_smtl_test: &merged_sf_smtl_test
+  <<: *merged_sf_smtl
+  epochs: 3
+
+merged_sf_hmtl: &merged_sf_hmtl
+  <<: *camels_caravan_merged
+  output_channels_names: [['snow_depth_water_equivalent_mean'], ['volumetric_soil_water_layer_1_mean'],['streamflow']]
+  architecture: 'stlstm_hmtl'
+
+merged_sf_hmtl_iif: &merged_sf_hmtl_iif
+  <<: *merged_sf_hmtl
+  customer: 'merged_sf_hmtl'
+  select: 'best'
+  run_nums: [0,1,2,3,4,5]
+
+merged_sf_hmtl_test: &merged_sf_hmtl_test
+  <<: *merged_sf_hmtl
+  epochs: 3
+
+merged_sf_hmtl_cmb: &merged_sf_hmtl_cmb
+  <<: *camels_caravan_merged
+  output_channels_names: [['snow_depth_water_equivalent_mean'], ['volumetric_soil_water_layer_1_mean'],['streamflow']]
+  architecture: 'stlstm_hmtl_cmb'
+
+merged_sf_hmtl_cmb_scif: &merged_sf_hmtl_cmb_scif
+  <<: *merged_sf_hmtl_cmb
+  customer: 'merged_sf_hmtl_cmb'
+  select: 'best'
+  run_nums: [0,1,2,3,4,5]
+
+merged_sf_hmtl_cmb_test: &merged_sf_hmtl_cmb_test
+  <<: *merged_sf_hmtl_cmb
+  epochs: 3
+
+merged_sf_hmtl_pe: &merged_sf_hmtl_pe
+  <<: *camels_caravan_merged
+  output_channels_names: [['snow_depth_water_equivalent_mean'], ['volumetric_soil_water_layer_1_mean'],['streamflow']]
+  architecture: 'stlstm_hmtl_pe'
+
+merged_sf_hmtl_pe_iif: &merged_sf_hmtl_pe_iif
+  <<: *merged_sf_hmtl_pe
+  customer: 'merged_sf_hmtl_pe'
+  select: 'best'
+  run_nums: [0,1,2,3,4,5]
+
+merged_sf_hmtl_pe_test: &merged_sf_hmtl_pe_test
+  <<: *merged_sf_hmtl_pe
+  epochs: 3
+
+merged_sf_hcmtl: &merged_sf_hcmtl
+  <<: *camels_caravan_merged
+  output_channels_names: [['snow_depth_water_equivalent_mean'], ['volumetric_soil_water_layer_1_mean'],['streamflow']]
+  architecture: 'stlstm_hcmtl'
+
+merged_sf_hcmtl_scif: &merged_sf_hcmtl_scif
+  <<: *merged_sf_hcmtl
+  customer: 'merged_sf_hcmtl'
+  select: 'best'
+  run_nums: [0,1,2,3,4,5]
+
+merged_sf_hcmtl_test: &merged_sf_hcmtl_test
+  <<: *merged_sf_hcmtl
+  epochs: 3
+
+merged_sf_analy: &merged_sf_analy
+  <<: *camels_caravan_merged
+  customer: 'merged_sf_analy'
+  select: 'best'
+  output_names: ['sno', 'sw', 'sf']
+  name: 'sf'
+  experiments: [['merged_sf_stl', 'STL', 'IIF', 'Blue','solid', 'v', 'STL'],
+                ['merged_sf_smtl', 'MTL', 'IIF', 'Green','solid','o', 'SMTL'],
+                ['merged_sf_hmtl', 'MTL', 'IIF', 'Orange','solid','o', 'HMTL'],
+                ['merged_sf_hmtl_cmb', 'MTL', 'SCIF', 'Purple','solid', 'v', 'HMTL-CMB'],
+                ['merged_sf_hmtl_pe', 'MTL', 'IIF', 'Cyan','solid','o', 'HMTL-PE'],
+                ['merged_sf_hcmtl', 'MTL', 'SCIF', 'Red','solid','x', 'HCMTL']
+                ]
+
+################################################ REGIONAL ANALYSIS ##################################
+# These analysis-only configurations expect inference outputs under
+# results/<DATASET>/<experiment>/<IIF-or-SCIF> using the names below.
+gb_sf_analy: &gb_sf_analy
+  <<: *base
+  DATASET: 'caravan_camelsgb'
+  customer: 'gb_sf_analy'
+  select: 'best'
+  output_names: ['sno', 'sw', 'sf']
+  name: 'sf'
+  experiments: [['gb_sf_stl', 'STL', 'IIF', 'Blue','solid', 'v', 'STL'],
+                ['gb_sf_smtl', 'MTL', 'IIF', 'Green','solid','o', 'SMTL'],
+                ['gb_sf_hmtl', 'MTL', 'IIF', 'Orange','solid','o', 'HMTL'],
+                ['gb_sf_hmtl_cmb', 'MTL', 'SCIF', 'Purple','solid', 'v', 'HMTL-CMB'],
+                ['gb_sf_hmtl_pe', 'MTL', 'IIF', 'Cyan','solid','o', 'HMTL-PE'],
+                ['gb_sf_hcmtl', 'MTL', 'SCIF', 'Red','solid','x', 'HCMTL']
+                ]
+
+lamah_sf_analy: &lamah_sf_analy
+  <<: *base
+  DATASET: 'caravan_lamah'
+  customer: 'lamah_sf_analy'
+  select: 'best'
+  output_names: ['sno', 'sw', 'sf']
+  name: 'sf'
+  experiments: [['lamah_sf_stl', 'STL', 'IIF', 'Blue','solid', 'v', 'STL'],
+                ['lamah_sf_smtl', 'MTL', 'IIF', 'Green','solid','o', 'SMTL'],
+                ['lamah_sf_hmtl', 'MTL', 'IIF', 'Orange','solid','o', 'HMTL'],
+                ['lamah_sf_hmtl_cmb', 'MTL', 'SCIF', 'Purple','solid', 'v', 'HMTL-CMB'],
+                ['lamah_sf_hmtl_pe', 'MTL', 'IIF', 'Cyan','solid','o', 'HMTL-PE'],
+                ['lamah_sf_hcmtl', 'MTL', 'SCIF', 'Red','solid','x', 'HCMTL']
+                ]
