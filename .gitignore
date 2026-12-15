@@ -26,7 +26,7 @@ dist/
 *.egg-info/
 
 # Training data, experiment outputs, and model artifacts
-# DATA/
+DATA/
 *.npz
 results/
 checkpoints/
